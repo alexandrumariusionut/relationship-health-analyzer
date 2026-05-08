@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  passwordHash  String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  conversations Conversation[]
+}
+
+model Conversation {
+  id            String     @id @default(cuid())
+  userId        String
+  title         String?
+  encryptedText String
+  autoDeleteAt  DateTime?
+  createdAt     DateTime   @default(now())
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analyses      Analysis[]
+
+  @@index([userId, createdAt])
+}
+
+model Analysis {
+  id               String       @id @default(cuid())
+  conversationId   String
+  overallScore     Float
+  scoreBreakdown   Json
+  unhealthyFlags   Json
+  positiveFlags    Json
+  patterns         Json
+  suggestions      Json
+  educationalNotes Json
+  modelUsed        String
+  createdAt        DateTime     @default(now())
+  conversation     Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+}
+
+model PatternHistory {
+  id         String   @id @default(cuid())
+  userId     String
+  category   String
+  score      Float
+  metadata   Json
+  recordedAt DateTime @default(now())
+
+  @@index([userId, category, recordedAt])
+}

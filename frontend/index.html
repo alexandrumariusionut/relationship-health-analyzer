@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relationship Health Analyzer</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#f8f9fa;--card:#fff;--border:#e2e8f0;--text:#1a202c;--muted:#718096;--accent:#4a6cf7;--accent-hover:#3b5de7;--green:#38a169;--yellow:#d69e2e;--red:#e53e3e;--radius:10px;--shadow:0 1px 3px rgba(0,0,0,.08)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+button{cursor:pointer;font:inherit;border:none;border-radius:var(--radius);padding:.6rem 1.2rem;transition:all .2s}
+input,textarea{font:inherit;border:1.5px solid var(--border);border-radius:var(--radius);padding:.6rem .8rem;width:100%;transition:border-color .2s;background:var(--card)}
+input:focus,textarea:focus{outline:none;border-color:var(--accent)}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover:not(:disabled){background:var(--accent-hover)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-danger{background:var(--red);color:#fff}.btn-danger:hover{background:#c53030}
+.btn-secondary{background:var(--border);color:var(--text)}.btn-secondary:hover{background:#cbd5e0}
+.btn-sm{padding:.35rem .8rem;font-size:.85rem}
+
+nav{background:var(--card);border-bottom:1px solid var(--border);padding:.8rem 1.5rem;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+nav .brand{font-weight:700;font-size:1.1rem;color:var(--accent)}
+nav .nav-links{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+nav .nav-links button{background:none;color:var(--muted);font-weight:500;padding:.4rem .8rem;border-radius:var(--radius)}
+nav .nav-links button.active{color:var(--accent);background:rgba(74,108,247,.08)}
+nav .nav-links button:hover{color:var(--accent)}
+.container{max-width:800px;margin:0 auto;padding:1.5rem}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;box-shadow:var(--shadow)}
+.card+.card{margin-top:1rem}
+
+.auth-wrap{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:1rem}
+.auth-box{width:100%;max-width:400px}
+.auth-box h1{text-align:center;margin-bottom:.3rem;font-size:1.5rem}
+.auth-box p.sub{text-align:center;color:var(--muted);margin-bottom:1.5rem;font-size:.9rem}
+.auth-toggle{text-align:center;margin-top:1rem;font-size:.9rem;color:var(--muted)}
+.auth-toggle button{background:none;color:var(--accent);font-weight:600;padding:0}
+.form-group{margin-bottom:1rem}
+.form-group label{display:block;font-weight:500;margin-bottom:.3rem;font-size:.9rem}
+.error-msg{color:var(--red);font-size:.85rem;margin-top:.5rem;min-height:1.2em}
+
+.spinner{display:inline-block;width:1.2em;height:1.2em;border:2.5px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle}
+.spinner-lg{width:2.5rem;height:2.5rem;border-width:3px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-wrap{display:flex;flex-direction:column;align-items:center;gap:.8rem;padding:3rem;color:var(--muted)}
+
+.conv-item{display:flex;justify-content:space-between;align-items:center;padding:.8rem 1rem;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:all .15s;background:var(--card)}
+.conv-item:hover{border-color:var(--accent);box-shadow:0 0 0 2px rgba(74,108,247,.1)}
+.conv-item+.conv-item{margin-top:.5rem}
+.conv-item .conv-title{font-weight:600;font-size:.95rem}
+.conv-item .conv-meta{font-size:.8rem;color:var(--muted)}
+.conv-item .conv-badge{background:rgba(74,108,247,.1);color:var(--accent);font-size:.75rem;padding:.15rem .5rem;border-radius:99px;font-weight:600}
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--muted)}
+.empty-state .empty-icon{font-size:2.5rem;margin-bottom:.5rem}
+
+/* Score circles row */
+.metrics-row{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
+.score-circle{width:120px;height:120px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;border:6px solid;position:relative}
+.score-circle .score-num{font-size:2rem;font-weight:800;line-height:1}
+.score-circle .score-label{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.score-green{border-color:var(--green);color:var(--green)}
+.score-yellow{border-color:var(--yellow);color:var(--yellow)}
+.score-red{border-color:var(--red);color:var(--red)}
+
+.bar-row{display:flex;align-items:center;gap:.8rem;margin-bottom:.6rem}
+.bar-label{width:140px;font-size:.85rem;font-weight:500;text-align:right;flex-shrink:0}
+.bar-track{flex:1;height:10px;background:var(--border);border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;transition:width .6s ease}
+.bar-val{width:36px;font-size:.85rem;font-weight:600;text-align:right}
+
+/* Two-sided balance bars */
+.balance-bar{display:flex;height:24px;border-radius:99px;overflow:hidden;margin:.4rem 0}
+.balance-left{background:var(--accent);display:flex;align-items:center;justify-content:flex-end;padding:0 .5rem;color:#fff;font-size:.75rem;font-weight:600;min-width:30px;transition:width .6s}
+.balance-right{background:#a0aec0;display:flex;align-items:center;padding:0 .5rem;color:#fff;font-size:.75rem;font-weight:600;min-width:30px;transition:width .6s}
+.balance-label{font-size:.85rem;font-weight:500;margin-bottom:.2rem}
+
+.flag-card{padding:.8rem 1rem;border-radius:var(--radius);margin-bottom:.5rem;border-left:4px solid}
+.flag-card.unhealthy{background:#fff5f5;border-color:var(--red)}
+.flag-card.positive{background:#f0fff4;border-color:var(--green)}
+.flag-card .flag-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.3rem;flex-wrap:wrap;gap:.3rem}
+.flag-card .flag-pattern{font-weight:600;font-size:.9rem}
+.badge{font-size:.7rem;padding:.15rem .5rem;border-radius:99px;font-weight:700;text-transform:uppercase}
+.badge-high,.badge-severe{background:#fed7d7;color:var(--red)}.badge-medium{background:#fefcbf;color:#975a16}.badge-low{background:#c6f6d5;color:#276749}
+.badge-strong{background:#c6f6d5;color:#276749}.badge-moderate{background:#bee3f8;color:#2a4365}.badge-emerging{background:#fefcbf;color:#975a16}
+.flag-card .flag-evidence{font-size:.85rem;color:var(--muted);font-style:italic}
+
+/* Stat cards row */
+.stat-row{display:flex;gap:.8rem;flex-wrap:wrap}
+.stat-card{flex:1;min-width:120px;text-align:center;padding:1rem;border-radius:var(--radius);border:1px solid var(--border);background:var(--card)}
+.stat-card .stat-num{font-size:1.8rem;font-weight:800;line-height:1.2}
+.stat-card .stat-label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.stat-card.stat-green{border-color:var(--green);background:#f0fff4}.stat-card.stat-green .stat-num{color:var(--green)}
+.stat-card.stat-yellow{border-color:var(--yellow);background:#fffff0}.stat-card.stat-yellow .stat-num{color:var(--yellow)}
+.stat-card.stat-red{border-color:var(--red);background:#fff5f5}.stat-card.stat-red .stat-num{color:var(--red)}
+
+/* Rewrite cards */
+.rewrite-card{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:.8rem}
+.rewrite-sides{display:flex}
+.rewrite-side{flex:1;padding:.8rem 1rem;font-size:.9rem}
+.rewrite-original{background:#fff5f5;border-right:1px solid var(--border)}
+.rewrite-improved{background:#f0fff4}
+.rewrite-side .rewrite-tag{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:.3rem}
+.rewrite-original .rewrite-tag{color:var(--red)}
+.rewrite-improved .rewrite-tag{color:var(--green)}
+.rewrite-explanation{padding:.6rem 1rem;font-size:.85rem;color:var(--muted);border-top:1px solid var(--border);background:#fafafa}
+
+/* Info card */
+.info-card{padding:1rem;border-radius:var(--radius);border:1px solid var(--border);margin-bottom:.5rem;background:#f7fafc}
+.info-card .info-title{font-weight:600;font-size:.9rem;margin-bottom:.3rem}
+.info-card .info-body{font-size:.9rem;color:var(--muted)}
+
+/* Safety alert */
+.safety-alert{background:#fff5f5;border:2px solid var(--red);border-radius:var(--radius);padding:1.2rem;margin-bottom:1rem}
+.safety-alert .safety-title{font-weight:700;font-size:1rem;color:var(--red);margin-bottom:.5rem}
+.safety-alert .safety-msg{font-size:.9rem;margin-bottom:.5rem}
+.safety-alert .safety-resource{display:block;font-size:.85rem;color:var(--red);font-weight:600;margin-top:.3rem}
+
+/* Strengths summary */
+.strengths-card{background:#f0fff4;border:1px solid #c6f6d5;border-radius:var(--radius);padding:1.2rem;margin-bottom:1rem}
+.strengths-card .strengths-title{font-weight:700;color:var(--green);margin-bottom:.4rem;font-size:1rem}
+.strengths-card .strengths-body{font-size:.95rem;color:#276749;line-height:1.6}
+
+.pattern-item{padding:.6rem 0;border-bottom:1px solid var(--border)}
+.pattern-item:last-child{border-bottom:none}
+
+.suggestion-card{padding:.8rem 1rem;background:#ebf8ff;border-radius:var(--radius);margin-bottom:.5rem;border-left:4px solid #4299e1}
+.suggestion-card .sug-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.2rem}
+.suggestion-card .sug-cat{font-weight:600;font-size:.85rem;color:#2b6cb0}
+.priority-high{color:var(--red)}.priority-medium{color:var(--yellow)}.priority-low{color:var(--green)}
+
+.edu-note{border:1px solid var(--border);border-radius:var(--radius);margin-bottom:.5rem;overflow:hidden}
+.edu-note summary{padding:.7rem 1rem;cursor:pointer;font-weight:600;font-size:.9rem;background:#fafafa;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.edu-note summary::after{content:"▸";transition:transform .2s}
+.edu-note[open] summary::after{transform:rotate(90deg)}
+.edu-note .edu-content{padding:.8rem 1rem;font-size:.9rem;color:var(--muted)}
+.edu-note .edu-resource{display:block;margin-top:.4rem;font-size:.85rem}
+
+.disclaimer{background:#fffbeb;border:1px solid #f6e05e;border-radius:var(--radius);padding:1rem;font-size:.85rem;color:#975a16;margin-top:1.5rem}
+
+/* Consent checkbox */
+.consent-group{display:flex;align-items:flex-start;gap:.5rem;margin:1rem 0}
+.consent-group input[type="checkbox"]{width:auto;margin-top:.25rem;flex-shrink:0}
+.consent-group label{font-size:.85rem;color:var(--muted);cursor:pointer;line-height:1.4}
+
+canvas{width:100%!important;max-height:200px}
+.section-title{font-size:1rem;font-weight:700;margin:1.5rem 0 .8rem;padding-bottom:.4rem;border-bottom:2px solid var(--border)}
+.section-title:first-child{margin-top:0}
+
+@media(max-width:600px){
+  nav{flex-direction:column;gap:.5rem}
+  .bar-label{width:100px;font-size:.8rem}
+  .container{padding:1rem}
+  .score-circle{width:100px;height:100px}
+  .score-circle .score-num{font-size:1.6rem}
+  .rewrite-sides{flex-direction:column}
+  .rewrite-original{border-right:none;border-bottom:1px solid var(--border)}
+  .metrics-row{gap:.6rem}
+  .metrics-row .score-circle{width:90px;height:90px}
+  .metrics-row .score-circle .score-num{font-size:1.4rem}
+}
+
+.flex-between{display:flex;justify-content:space-between;align-items:center}
+.mb-1{margin-bottom:1rem}.mt-1{margin-top:1rem}.mt-2{margin-top:1.5rem}
+.text-center{text-align:center}
+.text-muted{color:var(--muted);font-size:.85rem}
+[hidden]{display:none!important}
+.back-btn{background:none;color:var(--muted);padding:.3rem 0;font-size:.9rem;margin-bottom:1rem;display:inline-flex;align-items:center;gap:.3rem}
+.back-btn:hover{color:var(--text)}
+
+/* NLP Analysis */
+.nlp-section-desc{font-size:.82rem;color:var(--muted);margin-bottom:.8rem}
+.nlp-subsection{margin-bottom:1.2rem}
+.nlp-subsection-title{font-weight:600;font-size:.95rem;margin-bottom:.5rem}
+.sentiment-canvas{background:#f7fafc;border-radius:var(--radius);border:1px solid var(--border);display:block;margin-bottom:.5rem}
+.speaker-label{font-weight:600;font-size:.85rem;margin-bottom:.3rem;color:var(--text)}
+.arc-wrap{margin-bottom:1rem}
+.dynamics-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.6rem}
+.dyn-card{text-align:center;padding:.8rem;border-radius:var(--radius);border:1px solid var(--border);background:var(--card)}
+.dyn-card .dyn-val{font-size:1.6rem;font-weight:800;line-height:1.2}
+.dyn-card .dyn-label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:.2rem}
+.dyn-card .dyn-desc{font-size:.72rem;color:var(--muted);margin-top:.3rem}
+.dyn-green{border-color:var(--green);background:#f0fff4}.dyn-green .dyn-val{color:var(--green)}
+.dyn-yellow{border-color:var(--yellow);background:#fffff0}.dyn-yellow .dyn-val{color:var(--yellow)}
+.dyn-red{border-color:var(--red);background:#fff5f5}.dyn-red .dyn-val{color:var(--red)}
+.tag-pill{display:inline-block;padding:.15rem .5rem;border-radius:99px;font-size:.75rem;font-weight:600;margin:.2rem .3rem .2rem 0}
+.pronoun-bar-wrap{display:flex;height:20px;border-radius:99px;overflow:hidden;margin-top:.3rem}
+.pronoun-bar-wrap>div{display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:600;color:#fff;min-width:20px;transition:width .4s}
+.tox-badge{display:inline-block;padding:.15rem .6rem;border-radius:99px;font-size:.8rem;font-weight:700}
+.tox-green{background:#c6f6d5;color:#276749}.tox-yellow{background:#fefcbf;color:#975a16}.tox-red{background:#fed7d7;color:var(--red)}
+.ling-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.6rem}
+@media(max-width:600px){.dynamics-grid{grid-template-columns:1fr 1fr}.ling-grid{grid-template-columns:1fr}}
+.confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:200;padding:1rem}
+.confirm-box{background:var(--card);border-radius:var(--radius);padding:1.5rem;max-width:400px;width:100%;text-align:center}
+.confirm-box .confirm-actions{display:flex;gap:.5rem;justify-content:center;margin-top:1rem}
+.nlp-advice{border:1px solid var(--border);border-radius:var(--radius);margin-top:.6rem;overflow:hidden}
+.nlp-advice summary{padding:.5rem .8rem;cursor:pointer;font-size:.82rem;font-weight:600;background:#f7fafc;list-style:none;display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
+.nlp-advice summary::after{content:"▸";transition:transform .2s}
+.nlp-advice[open] summary::after{transform:rotate(90deg)}
+.nlp-advice-body{padding:.6rem .8rem;font-size:.84rem;line-height:1.6;color:var(--muted)}
+.nlp-advice-body p{margin:.3rem 0}
+.nlp-advice-body .advice-do{color:var(--green)}
+.nlp-advice-body .advice-dont{color:var(--red)}
+.sentiment-gauge{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--red) 0%,var(--yellow) 40%,var(--green) 60%,var(--yellow) 90%);position:relative;margin:.4rem 0 .2rem}
+.sentiment-gauge .gauge-marker{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transform:translateX(-50%)}
+.health-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:.4rem}
+.stat-row{display:flex;flex-wrap:wrap;gap:.6rem}
+</style>
+</head>
+<body>
+
+<!-- Auth View -->
+<div id="auth-view" class="auth-wrap">
+  <div class="auth-box card">
+    <h1>💬 Relationship Health</h1>
+    <p class="sub">Analyze your conversations for healthier communication</p>
+    <form id="auth-form" novalidate>
+      <div class="form-group">
+        <label for="auth-email">Email</label>
+        <input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <label for="auth-password">Password</label>
+        <input id="auth-password" type="password" autocomplete="current-password" required placeholder="Min 6 characters">
+      </div>
+      <div class="error-msg" id="auth-error" role="alert" aria-live="polite"></div>
+      <button type="submit" class="btn-primary" style="width:100%;margin-top:.5rem" id="auth-submit">Log In</button>
+    </form>
+    <div class="auth-toggle">
+      <span id="auth-toggle-text">Don't have an account?</span>
+      <button id="auth-toggle-btn" type="button">Register</button>
+    </div>
+  </div>
+</div>
+
+<!-- Main App View -->
+<div id="app-view" hidden>
+  <nav>
+    <span class="brand">💬 Relationship Health</span>
+    <div class="nav-links" role="navigation" aria-label="Main navigation">
+      <button data-view="conversations" class="active" aria-current="page">Conversations</button>
+      <button data-view="dashboard">Dashboard</button>
+      <button data-view="account">Account</button>
+      <button id="logout-btn">Logout</button>
+    </div>
+  </nav>
+  <div class="container">
+    <div id="view-conversations"></div>
+    <div id="view-dashboard" hidden></div>
+    <div id="view-account" hidden></div>
+  </div>
+</div>
+
+<!-- Confirm dialog -->
+<div id="confirm-overlay" class="confirm-overlay" hidden>
+  <div class="confirm-box card" role="alertdialog" aria-labelledby="confirm-msg">
+    <p id="confirm-msg"></p>
+    <div class="confirm-actions">
+      <button class="btn-secondary" id="confirm-cancel">Cancel</button>
+      <button class="btn-danger" id="confirm-ok">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// === CONFIG & STATE ===
+const API = 'http://localhost:3001';
+let token = localStorage.getItem('rha_token');
+let currentView = 'conversations';
+let convDetailId = null;
+
+// === API HELPERS ===
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(`${API}${path}`, { ...opts, headers });
+  if (res.status === 401 && token) { logout(); throw new Error('Session expired'); }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || data.message || 'Request failed');
+  return data;
+}
+
+function logout() {
+  token = null;
+  localStorage.removeItem('rha_token');
+  convDetailId = null;
+  showAuth();
+}
+
+// === DOM HELPERS ===
+const $ = (s, p) => (p || document).querySelector(s);
+const $$ = (s, p) => (p || document).querySelectorAll(s);
+function el(tag, attrs = {}, children = []) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'text') e.textContent = v;
+    else if (k === 'html') e.innerHTML = v;
+    else if (k === 'on') for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn);
+    else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+    else e.setAttribute(k, v);
+  }
+  for (const c of children) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  return e;
+}
+
+function scoreColor(s) { return s > 70 ? 'green' : s >= 40 ? 'yellow' : 'red'; }
+function ratioColor(r) { return r >= 5 ? 'green' : r >= 3 ? 'yellow' : 'red'; }
+function fmtDate(d) { return new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
+function capitalize(s) { return s.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()); }
+function safe(v, fallback) { return v != null ? v : fallback; }
+
+// === CONFIRM DIALOG ===
+let confirmResolve = null;
+function confirm(msg) {
+  return new Promise(resolve => {
+    confirmResolve = resolve;
+    $('#confirm-msg').textContent = msg;
+    $('#confirm-overlay').hidden = false;
+    $('#confirm-cancel').focus();
+  });
+}
+$('#confirm-ok').onclick = () => { $('#confirm-overlay').hidden = true; confirmResolve?.(true); };
+$('#confirm-cancel').onclick = () => { $('#confirm-overlay').hidden = true; confirmResolve?.(false); };
+
+// === AUTH ===
+let isRegister = false;
+function showAuth() {
+  $('#auth-view').hidden = false;
+  $('#app-view').hidden = true;
+}
+function showApp() {
+  $('#auth-view').hidden = true;
+  $('#app-view').hidden = false;
+  switchView('conversations');
+}
+
+$('#auth-toggle-btn').onclick = () => {
+  isRegister = !isRegister;
+  $('#auth-submit').textContent = isRegister ? 'Register' : 'Log In';
+  $('#auth-toggle-text').textContent = isRegister ? 'Already have an account?' : "Don't have an account?";
+  $('#auth-toggle-btn').textContent = isRegister ? 'Log In' : 'Register';
+  $('#auth-error').textContent = '';
+};
+
+$('#auth-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const email = $('#auth-email').value.trim();
+  const password = $('#auth-password').value;
+  const errEl = $('#auth-error');
+  errEl.textContent = '';
+  if (!email || !password) { errEl.textContent = 'Email and password are required'; return; }
+  if (password.length < 6) { errEl.textContent = 'Password must be at least 6 characters'; return; }
+  const btn = $('#auth-submit');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    const data = await api(`/auth/${isRegister ? 'register' : 'login'}`, {
+      method: 'POST', body: JSON.stringify({ email, password })
+    });
+    token = data.token;
+    localStorage.setItem('rha_token', token);
+    showApp();
+  } catch (err) {
+    errEl.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = isRegister ? 'Register' : 'Log In';
+  }
+};
+
+$('#logout-btn').onclick = logout;
+
+// === VIEW SWITCHING ===
+function switchView(name) {
+  currentView = name;
+  convDetailId = null;
+  for (const v of $$('[id^="view-"]')) v.hidden = true;
+  $(`#view-${name}`).hidden = false;
+  for (const b of $$('nav .nav-links button[data-view]')) {
+    b.classList.toggle('active', b.dataset.view === name);
+    b.setAttribute('aria-current', b.dataset.view === name ? 'page' : 'false');
+  }
+  if (name === 'conversations') loadConversations();
+  else if (name === 'dashboard') loadDashboard();
+  else if (name === 'account') renderAccount();
+}
+
+for (const btn of $$('nav .nav-links button[data-view]')) {
+  btn.onclick = () => switchView(btn.dataset.view);
+}
+
+// === CONVERSATIONS LIST ===
+async function loadConversations() {
+  const wrap = $('#view-conversations');
+  wrap.innerHTML = '<div class="loading-wrap"><div class="spinner spinner-lg"></div><span>Loading conversations…</span></div>';
+  try {
+    const { conversations } = await api('/conversations');
+    renderConversationsList(conversations);
+  } catch (err) {
+    wrap.innerHTML = `<div class="card error-msg">${err.message}</div>`;
+  }
+}
+
+function renderConversationsList(conversations) {
+  const wrap = $('#view-conversations');
+  wrap.innerHTML = '';
+  const header = el('div', { class: 'flex-between mb-1' }, [
+    el('h2', { text: 'Conversations', style: { fontSize: '1.2rem' } }),
+    el('button', { class: 'btn-primary btn-sm', text: '+ New Analysis', on: { click: showNewAnalysisForm } })
+  ]);
+  wrap.appendChild(header);
+  if (!conversations.length) {
+    wrap.appendChild(el('div', { class: 'empty-state' }, [
+      el('div', { class: 'empty-icon', text: '💬' }),
+      el('p', { text: 'No conversations yet' }),
+      el('p', { class: 'text-muted', text: 'Paste a chat conversation to get started' })
+    ]));
+    return;
+  }
+  for (const c of conversations) {
+    const item = el('div', { class: 'conv-item', role: 'button', tabindex: '0', 'aria-label': `View ${c.title || 'Untitled'}`,
+      on: { click: () => loadConvDetail(c.id), keydown: (e) => { if (e.key === 'Enter') loadConvDetail(c.id); } }
+    }, [
+      el('div', {}, [
+        el('div', { class: 'conv-title', text: c.title || 'Untitled Conversation' }),
+        el('div', { class: 'conv-meta', text: fmtDate(c.createdAt) })
+      ]),
+      el('span', { class: 'conv-badge', text: `${c._count.analyses} analysis${c._count.analyses !== 1 ? 'es' : ''}` })
+    ]);
+    wrap.appendChild(item);
+  }
+}
+// === NEW ANALYSIS FORM ===
+function showNewAnalysisForm() {
+  const wrap = $('#view-conversations');
+  wrap.innerHTML = '';
+  wrap.appendChild(el('button', { class: 'back-btn', text: '← Back to list', on: { click: loadConversations } }));
+
+  const submitBtn = el('button', { type: 'submit', class: 'btn-primary', id: 'new-analysis-submit', text: 'Analyze Conversation', disabled: 'true' });
+  const consentCb = el('input', { type: 'checkbox', id: 'consent-cb', on: { change: (e) => { submitBtn.disabled = !e.target.checked; } } });
+
+  const form = el('form', { class: 'card', id: 'new-analysis-form' }, [
+    el('h3', { text: 'New Analysis', style: { marginBottom: '1rem' } }),
+    el('div', { class: 'form-group' }, [
+      el('label', { for: 'conv-title', text: 'Title (optional)' }),
+      el('input', { id: 'conv-title', type: 'text', placeholder: 'e.g. Weekend argument' })
+    ]),
+    el('div', { class: 'form-group' }, [
+      el('label', { for: 'conv-text', text: 'Conversation Text' }),
+      el('textarea', { id: 'conv-text', rows: '12', required: 'true',
+        placeholder: 'Paste your conversation here. Supported formats:\n\n[1/15/24, 3:42 PM] Alice: Hey, can we talk?\n[1/15/24, 3:43 PM] Bob: Sure, what\'s up?\n\nOr iMessage format:\nAlice: Hey, can we talk?\nBob: Sure, what\'s up?'
+      })
+    ]),
+    el('div', { class: 'form-group' }, [
+      el('label', { for: 'conv-autodelete', text: 'Auto-delete after (hours, optional)' }),
+      el('input', { id: 'conv-autodelete', type: 'number', min: '1', placeholder: 'e.g. 24' })
+    ]),
+    el('div', { class: 'consent-group' }, [
+      consentCb,
+      el('label', { for: 'consent-cb', text: 'Both people in this conversation have consented to this analysis. I understand this is for educational purposes only and is not a substitute for professional counseling.' })
+    ]),
+    el('div', { class: 'error-msg', id: 'new-analysis-error' }),
+    submitBtn
+  ]);
+
+  form.onsubmit = handleNewAnalysis;
+  wrap.appendChild(form);
+  $('#conv-text').focus();
+}
+
+async function handleNewAnalysis(e) {
+  e.preventDefault();
+  const text = $('#conv-text').value.trim();
+  const errEl = $('#new-analysis-error');
+  errEl.textContent = '';
+  if (!text) { errEl.textContent = 'Please paste a conversation'; return; }
+
+  const title = $('#conv-title').value.trim() || undefined;
+  const adVal = $('#conv-autodelete').value;
+  const autoDeleteHours = adVal ? Number(adVal) : undefined;
+  const btn = $('#new-analysis-submit');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Creating…';
+
+  const payload = { text };
+  if (title) payload.title = title;
+  if (autoDeleteHours) payload.autoDeleteHours = autoDeleteHours;
+
+  try {
+    const conv = await api('/conversations', { method: 'POST', body: JSON.stringify(payload) });
+    btn.innerHTML = '<span class="spinner"></span> Analyzing conversation… This may take 1-2 minutes for longer conversations.';
+    await api(`/conversations/${conv.id}/analyze`, { method: 'POST' });
+    loadConvDetail(conv.id);
+  } catch (err) {
+    errEl.textContent = err.message;
+    btn.disabled = false;
+    btn.textContent = 'Analyze Conversation';
+  }
+}
+
+// === CONVERSATION DETAIL ===
+async function loadConvDetail(id) {
+  convDetailId = id;
+  const wrap = $('#view-conversations');
+  wrap.innerHTML = '<div class="loading-wrap"><div class="spinner spinner-lg"></div><span>Loading conversation…</span></div>';
+  try {
+    const conv = await api(`/conversations/${id}`);
+    renderConvDetail(conv);
+  } catch (err) {
+    wrap.innerHTML = `<div class="card error-msg">${err.message}</div>`;
+  }
+}
+
+function renderConvDetail(conv) {
+  const wrap = $('#view-conversations');
+  wrap.innerHTML = '';
+  wrap.appendChild(el('button', { class: 'back-btn', text: '← Back to list', on: { click: loadConversations } }));
+
+  const header = el('div', { class: 'flex-between mb-1' }, [
+    el('div', {}, [
+      el('h2', { text: conv.title || 'Untitled Conversation', style: { fontSize: '1.2rem' } }),
+      el('span', { class: 'text-muted', text: fmtDate(conv.createdAt) })
+    ]),
+    el('div', { style: { display: 'flex', gap: '.5rem' } }, [
+      el('button', { class: 'btn-primary btn-sm', text: '🔄 Re-analyze', on: {
+        click: async (e) => {
+          const b = e.target;
+          b.disabled = true; b.innerHTML = '<span class="spinner"></span> Re-analyzing…';
+          try { await api(`/conversations/${conv.id}/analyze`, { method: 'POST' }); loadConvDetail(conv.id); }
+          catch (err) { b.textContent = '🔄 Re-analyze'; b.disabled = false; alert(err.message); }
+        }
+      }}),
+      el('button', { class: 'btn-danger btn-sm', text: 'Delete', on: { click: () => deleteConv(conv.id) } })
+    ])
+  ]);
+  wrap.appendChild(header);
+
+  const textDetails = el('details', { class: 'edu-note mb-1' });
+  textDetails.appendChild(el('summary', { text: 'View Conversation Text' }));
+  textDetails.appendChild(el('div', { class: 'edu-content', style: { whiteSpace: 'pre-wrap', maxHeight: '300px', overflow: 'auto', fontSize: '.85rem' }, text: conv.text }));
+  wrap.appendChild(textDetails);
+
+  if (!conv.latestAnalysis) {
+    const runBtn = el('button', { class: 'btn-primary btn-sm mt-1', text: 'Run Analysis', on: {
+      click: async (e) => {
+        const b = e.target;
+        b.disabled = true; b.innerHTML = '<span class="spinner"></span> Analyzing conversation… This may take 1-2 minutes for longer conversations.';
+        try { await api(`/conversations/${conv.id}/analyze`, { method: 'POST' }); loadConvDetail(conv.id); }
+        catch (err) { b.textContent = 'Run Analysis'; b.disabled = false; alert(err.message); }
+      }
+    }});
+    wrap.appendChild(el('div', { class: 'card text-center' }, [el('p', { text: 'No analysis yet' }), runBtn]));
+    return;
+  }
+
+  renderAnalysis(wrap, conv.latestAnalysis);
+}
+
+// === RENDER ANALYSIS (all 18 sections) ===
+function renderAnalysis(wrap, a) {
+  // Normalize: new fields may be in scoreBreakdown (from DB/GET) or top-level (from POST)
+  const sb = a.scoreBreakdown || {};
+  const data = {
+    overallScore: a.overallScore,
+    scores: {
+      communication: sb.communication,
+      respect: sb.respect,
+      balance: sb.balance,
+      conflictResolution: sb.conflictResolution,
+      emotionalSafety: sb.emotionalSafety,
+    },
+    positiveToNegativeRatio: a.positiveToNegativeRatio ?? sb.positiveToNegativeRatio,
+    communicationBalance: a.communicationBalance ?? sb.communicationBalance,
+    attachmentIndicators: a.attachmentIndicators ?? sb.attachmentIndicators ?? [],
+    nvcScore: a.nvcScore ?? sb.nvcScore,
+    conflictStyles: a.conflictStyles ?? sb.conflictStyles ?? [],
+    demandWithdrawDynamic: a.demandWithdrawDynamic ?? sb.demandWithdrawDynamic,
+    emotionalBids: a.emotionalBids ?? sb.emotionalBids,
+    repairAttempts: a.repairAttempts ?? sb.repairAttempts,
+    computedMetrics: a.computedMetrics ?? sb.computedMetrics,
+    unhealthyFlags: a.unhealthyFlags ?? [],
+    positiveFlags: a.positiveFlags ?? [],
+    patterns: a.patterns ?? [],
+    suggestions: a.suggestions ?? [],
+    educationalNotes: a.educationalNotes ?? [],
+    rewrites: a.rewrites ?? sb.rewrites ?? [],
+    cycleBreakers: a.cycleBreakers ?? sb.cycleBreakers ?? [],
+    culturalNotes: a.culturalNotes ?? sb.culturalNotes ?? [],
+    strengthsSummary: a.strengthsSummary ?? sb.strengthsSummary ?? '',
+    safetyPath: a.safetyPath ?? sb.safetyPath,
+    disclaimer: a.disclaimer,
+    crisisResources: a.crisisResources,
+  };
+
+  // Helper to add section description
+  function sectionDesc(parent, text) {
+    parent.appendChild(el('p', { class: 'text-muted', style: { marginTop: '-.4rem', marginBottom: '.6rem', fontSize: '.82rem' }, text }));
+  }
+
+  // 17. Safety Path — ABOVE everything if present
+  if (data.safetyPath) {
+    const sc = el('div', { class: 'safety-alert', role: 'alert' }, [
+      el('div', { class: 'safety-title', text: '🚨 Safety Notice' }),
+      el('div', { class: 'safety-msg', text: data.safetyPath.message })
+    ]);
+    if (data.safetyPath.resources?.length) {
+      for (const r of data.safetyPath.resources) sc.appendChild(el('span', { class: 'safety-resource', text: r }));
+    }
+    wrap.appendChild(sc);
+  }
+
+  // 1. Strengths Summary
+  if (data.strengthsSummary) {
+    wrap.appendChild(el('div', { class: 'strengths-card' }, [
+      el('div', { class: 'strengths-title', text: '💪 Strengths Summary' }),
+      el('div', { class: 'strengths-body', text: data.strengthsSummary })
+    ]));
+  }
+
+  // 2. Key Metrics Row — 3 circles
+  const metricsCard = el('div', { class: 'card' });
+  metricsCard.appendChild(el('div', { class: 'section-title', text: '📊 Key Metrics' }));
+  sectionDesc(metricsCard, 'High-level indicators of relationship health. Overall score is 0-100, the 5:1 ratio measures positive-to-negative interactions (≥5 is healthy), and NVC measures Nonviolent Communication alignment.');
+  const row = el('div', { class: 'metrics-row' });
+  // Overall Score
+  const oc = scoreColor(safe(data.overallScore, 0));
+  row.appendChild(el('div', { class: `score-circle score-${oc}` }, [
+    el('span', { class: 'score-num', text: String(safe(data.overallScore, '—')) }),
+    el('span', { class: 'score-label', text: 'Overall' })
+  ]));
+  // 5:1 Ratio
+  if (data.positiveToNegativeRatio != null) {
+    const rc = ratioColor(data.positiveToNegativeRatio);
+    row.appendChild(el('div', { class: `score-circle score-${rc}` }, [
+      el('span', { class: 'score-num', text: data.positiveToNegativeRatio.toFixed(1) + ':1' }),
+      el('span', { class: 'score-label', text: '5:1 Ratio' })
+    ]));
+  }
+  // NVC Score
+  if (data.nvcScore != null) {
+    const nc = scoreColor(data.nvcScore);
+    row.appendChild(el('div', { class: `score-circle score-${nc}` }, [
+      el('span', { class: 'score-num', text: String(data.nvcScore) }),
+      el('span', { class: 'score-label', text: 'NVC Score' })
+    ]));
+  }
+  metricsCard.appendChild(row);
+  wrap.appendChild(metricsCard);
+
+  // 3. Score Breakdown — only the 5 actual score categories
+  const hasScores = Object.values(data.scores).some(v => v != null);
+  if (hasScores) {
+    const bCard = el('div', { class: 'card' });
+    bCard.appendChild(el('div', { class: 'section-title', text: 'Score Breakdown' }));
+    sectionDesc(bCard, 'Individual scores for five key dimensions of relationship health, each rated 0-100.');
+    const scoreKeys = ['communication', 'respect', 'balance', 'conflictResolution', 'emotionalSafety'];
+    for (const key of scoreKeys) {
+      const val = data.scores[key];
+      if (val == null) continue;
+      const c = scoreColor(val);
+      bCard.appendChild(el('div', { class: 'bar-row' }, [
+        el('span', { class: 'bar-label', text: capitalize(key) }),
+        el('div', { class: 'bar-track' }, [el('div', { class: 'bar-fill', style: { width: val + '%', background: `var(--${c})` } })]),
+        el('span', { class: 'bar-val', text: val + '%', style: { color: `var(--${c})` } })
+      ]));
+    }
+    wrap.appendChild(bCard);
+  }
+
+  // 4. Positive Patterns
+  if (data.positiveFlags?.length) {
+    const pCard = el('div', { class: 'card' });
+    pCard.appendChild(el('div', { class: 'section-title', text: '✅ Positive Patterns' }));
+    sectionDesc(pCard, 'Healthy communication behaviors detected in the conversation. Building on strengths is as important as addressing concerns.');
+    for (const f of data.positiveFlags) {
+      const cls = f.strength === 'strong' ? 'badge-strong' : f.strength === 'moderate' ? 'badge-moderate' : 'badge-emerging';
+      const evArr = Array.isArray(f.evidence) ? f.evidence : (f.evidence ? [f.evidence] : []);
+      const fc = el('div', { class: 'flag-card positive' }, [
+        el('div', { class: 'flag-header' }, [
+          el('span', { class: 'flag-pattern', text: f.pattern }),
+          el('span', { class: `badge ${cls}`, text: f.strength || '' })
+        ])
+      ]);
+      for (const ev of evArr) fc.appendChild(el('div', { class: 'flag-evidence', text: ev }));
+      pCard.appendChild(fc);
+    }
+    wrap.appendChild(pCard);
+  }
+
+  // 5. Communication Balance
+  if (data.communicationBalance) {
+    const cb = data.communicationBalance;
+    const balCard = el('div', { class: 'card' });
+    balCard.appendChild(el('div', { class: 'section-title', text: '⚖️ Communication Balance' }));
+    sectionDesc(balCard, 'Shows how evenly communication is distributed between partners. Healthy relationships have roughly balanced communication.');
+    const balances = [
+      { label: 'Messages Sent', value: cb.messageRatio },
+      { label: 'Conversation Initiation', value: cb.initiationRatio },
+      { label: 'Questions Asked', value: cb.questionRatio }
+    ];
+    for (const b of balances) {
+      if (!b.value) continue;
+      // Parse percentages from string like "Person A: 65%, Person B: 35%"
+      const nums = b.value.match(/(\d+)%/g);
+      const names = b.value.split(',').map(s => s.split(':')[0].trim());
+      const left = nums?.[0] ? parseInt(nums[0]) : 50;
+      const right = nums?.[1] ? parseInt(nums[1]) : 100 - left;
+      balCard.appendChild(el('div', { style: { marginBottom: '.8rem' } }, [
+        el('div', { class: 'balance-label', text: b.label }),
+        el('div', { class: 'balance-bar' }, [
+          el('div', { class: 'balance-left', style: { width: left + '%' }, text: `${names[0] || ''} ${left}%` }),
+          el('div', { class: 'balance-right', style: { width: right + '%' }, text: `${names[1] || ''} ${right}%` })
+        ])
+      ]));
+    }
+    wrap.appendChild(balCard);
+  }
+
+  // 6. Emotional Bids
+  if (data.emotionalBids) {
+    const eb = data.emotionalBids;
+    const ebCard = el('div', { class: 'card' });
+    ebCard.appendChild(el('div', { class: 'section-title', text: '💕 Emotional Bids' }));
+    sectionDesc(ebCard, 'Emotional bids are attempts to connect — a question, a touch, a comment. How partners respond to bids predicts relationship longevity.');
+    ebCard.appendChild(el('div', { class: 'stat-row' }, [
+      el('div', { class: 'stat-card stat-green' }, [el('div', { class: 'stat-num', text: String(safe(eb.toward, 0)) }), el('div', { class: 'stat-label', text: 'Turned Toward' }), el('div', { class: 'text-muted', style: { fontSize: '.75rem', marginTop: '.2rem' }, text: 'Engaged with the bid' })]),
+      el('div', { class: 'stat-card stat-yellow' }, [el('div', { class: 'stat-num', text: String(safe(eb.away, 0)) }), el('div', { class: 'stat-label', text: 'Turned Away' }), el('div', { class: 'text-muted', style: { fontSize: '.75rem', marginTop: '.2rem' }, text: 'Ignored or missed the bid' })]),
+      el('div', { class: 'stat-card stat-red' }, [el('div', { class: 'stat-num', text: String(safe(eb.against, 0)) }), el('div', { class: 'stat-label', text: 'Turned Against' }), el('div', { class: 'text-muted', style: { fontSize: '.75rem', marginTop: '.2rem' }, text: 'Responded with hostility' })])
+    ]));
+    ebCard.appendChild(el('p', { class: 'text-muted', style: { marginTop: '.6rem' }, text: 'Research shows healthy couples turn toward each other\'s bids 86% of the time (Gottman Institute).' }));
+    wrap.appendChild(ebCard);
+  }
+
+  // 7. Repair Attempts
+  if (data.repairAttempts) {
+    const ra = data.repairAttempts;
+    const rate = ra.total > 0 ? Math.round((ra.successful / ra.total) * 100) : 0;
+    const rc = rate > 60 ? 'green' : rate >= 40 ? 'yellow' : 'red';
+    const raCard = el('div', { class: 'card' });
+    raCard.appendChild(el('div', { class: 'section-title', text: '🔧 Repair Attempts' }));
+    sectionDesc(raCard, 'Repair attempts are efforts to de-escalate during conflict. What matters most isn\'t whether you fight, but whether repairs succeed. Healthy couples have a high repair success rate.');
+    raCard.appendChild(el('div', { class: 'stat-row' }, [
+      el('div', { class: 'stat-card' }, [el('div', { class: 'stat-num', text: String(safe(ra.total, 0)) }), el('div', { class: 'stat-label', text: 'Total' })]),
+      el('div', { class: `stat-card stat-${rc}` }, [el('div', { class: 'stat-num', text: rate + '%' }), el('div', { class: 'stat-label', text: 'Success Rate' })]),
+      el('div', { class: 'stat-card stat-red' }, [el('div', { class: 'stat-num', text: String(safe(ra.failed, 0)) }), el('div', { class: 'stat-label', text: 'Failed' })])
+    ]));
+    wrap.appendChild(raCard);
+  }
+
+  // 8. Areas for Growth (unhealthy flags)
+  if (data.unhealthyFlags?.length) {
+    const fCard = el('div', { class: 'card' });
+    fCard.appendChild(el('div', { class: 'section-title', text: '🌱 Areas for Growth' }));
+    sectionDesc(fCard, 'Communication patterns that may be undermining connection. Awareness is the first step toward change.');
+    for (const f of data.unhealthyFlags) {
+      const sevClass = f.severity === 'severe' || f.severity === 'high' ? 'badge-high' : f.severity === 'medium' ? 'badge-medium' : 'badge-low';
+      const evArr = Array.isArray(f.evidence) ? f.evidence : (f.evidence ? [f.evidence] : []);
+      const fc = el('div', { class: 'flag-card unhealthy' }, [
+        el('div', { class: 'flag-header' }, [
+          el('span', { class: 'flag-pattern', text: f.pattern }),
+          el('span', { class: `badge ${sevClass}`, text: f.severity || '' })
+        ])
+      ]);
+      for (const ev of evArr) fc.appendChild(el('div', { class: 'flag-evidence', text: ev }));
+      fCard.appendChild(fc);
+    }
+    wrap.appendChild(fCard);
+  }
+
+  // 9. Try This Instead (rewrites)
+  if (data.rewrites?.length) {
+    const rwCard = el('div', { class: 'card' });
+    rwCard.appendChild(el('div', { class: 'section-title', text: '💬 Try This Instead' }));
+    sectionDesc(rwCard, 'Concrete alternatives for flagged patterns, based on Nonviolent Communication and Gottman principles.');
+    for (const r of data.rewrites) {
+      rwCard.appendChild(el('div', { class: 'rewrite-card' }, [
+        el('div', { class: 'rewrite-sides' }, [
+          el('div', { class: 'rewrite-side rewrite-original' }, [el('div', { class: 'rewrite-tag', text: '❌ Original' }), el('div', { text: r.original || '' })]),
+          el('div', { class: 'rewrite-side rewrite-improved' }, [el('div', { class: 'rewrite-tag', text: '✅ Try Instead' }), el('div', { text: r.improved || '' })])
+        ]),
+        r.explanation ? el('div', { class: 'rewrite-explanation', text: r.explanation }) : document.createTextNode('')
+      ]));
+    }
+    wrap.appendChild(rwCard);
+  }
+
+  // 10. Cycle Breakers
+  if (data.cycleBreakers?.length) {
+    const cbCard = el('div', { class: 'card' });
+    cbCard.appendChild(el('div', { class: 'section-title', text: '🔄 Cycle Breakers' }));
+    sectionDesc(cbCard, 'Relationship cycles are repeating patterns where both partners\' behaviors reinforce each other. Breaking the cycle requires one person to respond differently.');
+    for (const c of data.cycleBreakers) {
+      cbCard.appendChild(el('div', { class: 'info-card' }, [
+        el('div', { class: 'info-title', text: '🔁 ' + (c.cycle || '') }),
+        el('div', { class: 'info-body', text: '💡 ' + (c.strategy || '') })
+      ]));
+    }
+    wrap.appendChild(cbCard);
+  }
+
+  // 11. Conflict Styles
+  if (data.conflictStyles?.length) {
+    const csCard = el('div', { class: 'card' });
+    csCard.appendChild(el('div', { class: 'section-title', text: '⚔️ Conflict Styles' }));
+    sectionDesc(csCard, 'Based on the Thomas-Kilmann Conflict Mode Instrument. No style is inherently good or bad — awareness helps partners understand each other\'s approach.');
+    for (const c of data.conflictStyles) {
+      csCard.appendChild(el('div', { class: 'info-card' }, [
+        el('div', { class: 'info-title' }, [
+          document.createTextNode(c.speaker || ''),
+          el('span', { class: 'badge badge-moderate', style: { marginLeft: '.5rem' }, text: c.style || '' })
+        ]),
+        el('div', { class: 'info-body', text: c.description || '' })
+      ]));
+    }
+    wrap.appendChild(csCard);
+  }
+
+  // 12. Attachment Indicators
+  if (data.attachmentIndicators?.length) {
+    const aiCard = el('div', { class: 'card' });
+    aiCard.appendChild(el('div', { class: 'section-title', text: '🔗 Attachment Indicators' }));
+    sectionDesc(aiCard, 'Attachment styles are tendencies, not fixed traits. They can change with awareness and effort.');
+    const styleDescs = { secure: 'Comfortable with intimacy and independence', anxious: 'Seeks reassurance, fears abandonment', avoidant: 'Values independence, uncomfortable with closeness', disorganized: 'Inconsistent patterns, may reflect past trauma' };
+    for (const ai of data.attachmentIndicators) {
+      const styleColor = ai.style === 'secure' ? 'badge-strong' : ai.style === 'anxious' ? 'badge-medium' : 'badge-high';
+      const ic = el('div', { class: 'info-card' }, [
+        el('div', { class: 'info-title' }, [
+          document.createTextNode(ai.speaker || ''),
+          el('span', { class: `badge ${styleColor}`, style: { marginLeft: '.5rem' }, text: ai.style || '' })
+        ]),
+        el('div', { class: 'text-muted', style: { fontSize: '.82rem', marginBottom: '.3rem' }, text: styleDescs[(ai.style || '').toLowerCase()] || '' })
+      ]);
+      if (ai.markers?.length) {
+        const ml = el('ul', { style: { margin: '.3rem 0 0 1.2rem', fontSize: '.85rem', color: 'var(--muted)' } });
+        for (const m of ai.markers) ml.appendChild(el('li', { text: m }));
+        ic.appendChild(ml);
+      }
+      aiCard.appendChild(ic);
+    }
+    wrap.appendChild(aiCard);
+  }
+
+  // 13. Demand-Withdraw Dynamic
+  if (data.demandWithdrawDynamic) {
+    const dwCard = el('div', { class: 'card' });
+    dwCard.appendChild(el('div', { class: 'section-title', text: '🔄 Demand-Withdraw Dynamic' }));
+    sectionDesc(dwCard, 'The demand-withdraw pattern is one of the strongest predictors of relationship dissatisfaction (Christensen & Heavey). One partner pressures while the other withdraws, creating a self-reinforcing cycle.');
+    dwCard.appendChild(el('div', { class: 'info-card', style: { background: '#fffbeb', borderColor: '#f6e05e' } }, [
+      el('div', { class: 'info-body', text: data.demandWithdrawDynamic })
+    ]));
+    wrap.appendChild(dwCard);
+  }
+
+  // Patterns
+  if (data.patterns?.length) {
+    const patCard = el('div', { class: 'card' });
+    patCard.appendChild(el('div', { class: 'section-title', text: '🔄 Patterns' }));
+    sectionDesc(patCard, 'Recurring communication patterns identified across the conversation.');
+    for (const p of data.patterns) {
+      patCard.appendChild(el('div', { class: 'pattern-item' }, [
+        el('div', { style: { fontWeight: '600', fontSize: '.9rem' } }, [
+          document.createTextNode(p.name || ''),
+          p.frequency ? el('span', { class: 'text-muted', text: ` — ${p.frequency}` }) : document.createTextNode('')
+        ]),
+        el('div', { class: 'text-muted', text: p.description || '' })
+      ]));
+    }
+    wrap.appendChild(patCard);
+  }
+
+  // 14. Suggestions
+  if (data.suggestions?.length) {
+    const sCard = el('div', { class: 'card' });
+    sCard.appendChild(el('div', { class: 'section-title', text: '💡 Suggestions' }));
+    sectionDesc(sCard, 'Actionable recommendations tailored to the patterns found in this conversation.');
+    for (const s of data.suggestions) {
+      const pClass = s.priority === 'high' ? 'priority-high' : s.priority === 'medium' ? 'priority-medium' : 'priority-low';
+      sCard.appendChild(el('div', { class: 'suggestion-card' }, [
+        el('div', { class: 'sug-header' }, [
+          el('span', { class: 'sug-cat', text: s.category || '' }),
+          el('span', { class: pClass, style: { fontSize: '.75rem', fontWeight: '700' }, text: `● ${s.priority || ''} priority` })
+        ]),
+        el('div', { text: s.suggestion || '', style: { fontSize: '.9rem' } })
+      ]));
+    }
+    wrap.appendChild(sCard);
+  }
+
+  // 15. Educational Notes
+  if (data.educationalNotes?.length) {
+    const eCard = el('div', { class: 'card' });
+    eCard.appendChild(el('div', { class: 'section-title', text: '📚 Educational Notes' }));
+    sectionDesc(eCard, 'Research-backed context for the patterns identified. Expand each topic to learn more.');
+    for (const n of data.educationalNotes) {
+      const details = el('details', { class: 'edu-note' });
+      details.appendChild(el('summary', { text: n.topic || '' }));
+      const content = el('div', { class: 'edu-content' }, [el('p', { text: n.content || '' })]);
+      if (n.resource) content.appendChild(el('a', { class: 'edu-resource', href: n.resource, target: '_blank', rel: 'noopener', text: '📖 Learn more' }));
+      details.appendChild(content);
+      eCard.appendChild(details);
+    }
+    wrap.appendChild(eCard);
+  }
+
+  // 16. Cultural Notes
+  if (data.culturalNotes?.length) {
+    const cnCard = el('div', { class: 'card' });
+    cnCard.appendChild(el('div', { class: 'section-title', text: '🌍 Cultural Notes' }));
+    sectionDesc(cnCard, 'Communication norms vary across cultures. These notes provide context for patterns that may be culturally influenced.');
+    for (const n of data.culturalNotes) {
+      cnCard.appendChild(el('div', { class: 'info-card', text: '🌐 ' + n }));
+    }
+    wrap.appendChild(cnCard);
+  }
+
+  // NLP Analysis (with basic metrics fallback)
+  const nlp = data.computedMetrics?.nlpFeatures;
+
+  // Helper: build expandable advice block
+  function nlpAdvice(what, doText, dontText) {
+    const d = el('details', { class: 'nlp-advice' });
+    d.appendChild(el('summary', { text: '💡 What this means & what to do' }));
+    const body = el('div', { class: 'nlp-advice-body' });
+    body.appendChild(el('p', { text: what }));
+    body.appendChild(el('p', { class: 'advice-do', text: '✅ ' + doText }));
+    body.appendChild(el('p', { class: 'advice-dont', text: '❌ ' + dontText }));
+    d.appendChild(body);
+    return d;
+  }
+
+  // Helper: health dot
+  function healthDot(color) { return el('span', { class: 'health-dot', style: { background: color } }); }
+
+  if (nlp) {
+    const nlpCard = el('div', { class: 'card' });
+    nlpCard.appendChild(el('div', { class: 'section-title', text: '🧠 Deep Communication Analysis' }));
+    sectionDesc(nlpCard, 'Powered by 5 specialized AI models analyzing sentiment, emotions, toxicity, linguistics, and themes. Each metric includes research-backed explanations and actionable advice.');
+
+    const speakers = nlp.per_speaker ? Object.keys(nlp.per_speaker) : [];
+    const conv = nlp.conversation_level || {};
+
+    // --- 1. Emotional Temperature ---
+    if (nlp.per_speaker) {
+      const arcSection = el('div', { class: 'nlp-subsection' });
+      arcSection.appendChild(el('div', { class: 'nlp-subsection-title', text: '📈 Emotional Temperature' }));
+      for (const name of speakers) {
+        const sp = nlp.per_speaker[name];
+        if (!sp) continue;
+        const v = sp.avg_vader_compound ?? 0;
+        const color = v < -0.1 ? 'var(--red)' : (v > 0.6 || (v >= -0.1 && v < 0.2)) ? 'var(--yellow)' : 'var(--green)';
+        const label = v < -0.1 ? 'Consistently negative' : v < 0.2 ? 'Neutral' : v <= 0.6 ? 'Warm & positive' : 'Very high — may indicate people-pleasing';
+        arcSection.appendChild(el('div', { class: 'speaker-label', text: name }));
+        // Gauge
+        const gauge = el('div', { class: 'sentiment-gauge' });
+        const pct = ((v + 1) / 2 * 100).toFixed(1);
+        gauge.appendChild(el('div', { class: 'gauge-marker', style: { left: pct + '%', background: color } }));
+        arcSection.appendChild(gauge);
+        arcSection.appendChild(el('div', { style: { fontSize: '.82rem', display: 'flex', alignItems: 'center', marginBottom: '.3rem' } }, [
+          healthDot(color), el('span', { text: `${v.toFixed(2)} — ${label}` })
+        ]));
+        // Sentiment Arc canvas
+        if (sp.sentiment_arc?.length) {
+          const canvas = el('canvas', { width: '300', height: '120', class: 'sentiment-canvas' });
+          arcSection.appendChild(canvas);
+          requestAnimationFrame(() => drawSentimentArc(canvas, sp.sentiment_arc));
+        }
+      }
+      arcSection.appendChild(nlpAdvice(
+        "Your emotional tone across the conversation. Gottman's research shows healthy couples maintain a 5:1 positive-to-negative ratio. A declining arc may indicate emotional fatigue or unresolved tension.",
+        "Notice when your tone shifts negative — take a break before responding. Start difficult conversations with something positive (Gottman's 'soft startup').",
+        "Don't suppress negative emotions — healthy relationships include disagreement. The goal isn't constant positivity, but a 5:1 ratio of positive to negative interactions."
+      ));
+      nlpCard.appendChild(arcSection);
+    }
+
+    // --- 2. Emotion Profile ---
+    if (nlp.per_speaker) {
+      const emoSection = el('div', { class: 'nlp-subsection' });
+      emoSection.appendChild(el('div', { class: 'nlp-subsection-title', text: '💜 Emotion Profile' }));
+      const posEmotions = new Set(['love','joy','admiration','caring','gratitude','optimism','amusement','excitement','desire','pride','relief','approval']);
+      const negEmotions = new Set(['anger','sadness','fear','disgust','annoyance','disappointment','disapproval','grief','nervousness','embarrassment','remorse']);
+      for (const name of speakers) {
+        const sp = nlp.per_speaker[name];
+        if (!sp?.dominant_emotions?.length) continue;
+        emoSection.appendChild(el('div', { class: 'speaker-label', text: name }));
+        for (const emo of sp.dominant_emotions) {
+          const pct = Math.round((emo.avg || 0) * 100);
+          const color = posEmotions.has(emo.label) ? 'var(--green)' : negEmotions.has(emo.label) ? 'var(--red)' : '#a0aec0';
+          emoSection.appendChild(el('div', { class: 'bar-row' }, [
+            el('span', { class: 'bar-label', text: capitalize(emo.label) }),
+            el('div', { class: 'bar-track' }, [el('div', { class: 'bar-fill', style: { width: pct + '%', background: color } })]),
+            el('span', { class: 'bar-val', text: pct + '%', style: { color } })
+          ]));
+        }
+      }
+      emoSection.appendChild(nlpAdvice(
+        "The 28 specific emotions detected using the GoEmotions model. Emotional diversity (experiencing a range of emotions) is actually healthy — research by Quoidbach et al. (2014) found that 'emodiversity' independently predicts well-being.",
+        "If your partner's dominant emotions are sadness or disappointment, ask them directly: 'I notice you might be feeling down — what do you need from me right now?' Naming emotions reduces their intensity (affect labeling).",
+        "Don't dismiss your partner's emotions ('you're overreacting') or try to immediately fix them. Sometimes people need to feel heard before they want solutions."
+      ));
+      nlpCard.appendChild(emoSection);
+    }
+
+    // --- 3. Toxicity Check ---
+    if (nlp.per_speaker) {
+      const toxSection = el('div', { class: 'nlp-subsection' });
+      toxSection.appendChild(el('div', { class: 'nlp-subsection-title', text: '🛡️ Toxicity Check' }));
+      const toxRow = el('div', { class: 'stat-row' });
+      for (const name of speakers) {
+        const sp = nlp.per_speaker[name];
+        if (!sp) continue;
+        const maxTox = sp.max_toxicity ?? 0;
+        const flagged = sp.toxic_message_count ?? 0;
+        const cls = maxTox < 0.2 ? 'tox-green' : maxTox < 0.5 ? 'tox-yellow' : 'tox-red';
+        const color = maxTox < 0.2 ? 'var(--green)' : maxTox < 0.5 ? 'var(--yellow)' : 'var(--red)';
+        const label = maxTox < 0.2 ? 'Low — healthy range' : maxTox < 0.5 ? 'Moderate — worth monitoring' : 'High — may be harmful';
+        toxRow.appendChild(el('div', { class: 'info-card', style: { flex: '1', minWidth: '160px' } }, [
+          el('div', { class: 'speaker-label', text: name }),
+          el('div', { style: { margin: '.4rem 0' } }, [
+            el('span', { text: 'Max toxicity: ' }),
+            el('span', { class: `tox-badge ${cls}`, text: maxTox.toFixed(3) })
+          ]),
+          el('div', { style: { fontSize: '.82rem', display: 'flex', alignItems: 'center' } }, [healthDot(color), el('span', { text: label })]),
+          el('div', { class: 'text-muted', style: { fontSize: '.82rem', marginTop: '.2rem' }, text: `${flagged} flagged message${flagged !== 1 ? 's' : ''}` })
+        ]));
+      }
+      toxSection.appendChild(toxRow);
+      toxSection.appendChild(nlpAdvice(
+        "Screens for hostility, insults, threats, and identity attacks. A score above 0.5 indicates language that may be harmful. Note: expressing anger about a situation is healthy; directing hostility at your partner's character is toxic. Gottman identified contempt (hostility + superiority) as the #1 predictor of divorce.",
+        "When frustrated, describe the BEHAVIOR that bothers you, not your partner's character. 'I feel hurt when plans change last minute' instead of 'You're so unreliable.'",
+        "Eye-rolling, sarcasm, name-calling, and 'always/never' statements. These are forms of contempt — the most destructive communication pattern."
+      ));
+      nlpCard.appendChild(toxSection);
+    }
+
+    // --- 4. Conversation Dynamics ---
+    if (nlp.conversation_level) {
+      const dynSection = el('div', { class: 'nlp-subsection' });
+      dynSection.appendChild(el('div', { class: 'nlp-subsection-title', text: '🔄 Conversation Dynamics' }));
+      const dynGrid = el('div', { class: 'dynamics-grid' });
+
+      function dynCardAdv(label, pct, cls, statusText, adviceEl) {
+        const card = el('div', { class: `dyn-card ${cls}` }, [
+          el('div', { class: 'dyn-val', text: pct + '%' }),
+          el('div', { class: 'dyn-label', text: label }),
+          el('div', { class: 'dyn-desc', text: statusText })
+        ]);
+        if (adviceEl) card.appendChild(adviceEl);
+        dynGrid.appendChild(card);
+      }
+
+      // Sentiment Alignment
+      const alignPct = Math.round((1 - (conv.sentiment_divergence ?? 0)) * 100);
+      const alignCls = alignPct >= 70 ? 'dyn-green' : alignPct >= 40 ? 'dyn-yellow' : 'dyn-red';
+      const alignStatus = alignPct >= 70 ? "You're emotionally in sync" : alignPct >= 40 ? 'Some emotional distance — worth exploring' : 'Significant emotional disconnect';
+      dynCardAdv('Sentiment Alignment', alignPct, alignCls, alignStatus, nlpAdvice(
+        "When partners have very different emotional tones, it often means one person's feelings aren't being acknowledged. This doesn't mean you should always feel the same — but being AWARE of each other's emotional state matters. Gottman calls this 'attunement.'",
+        "Check in with each other: 'How are you feeling about this conversation?' Practice reflecting back what you hear: 'It sounds like you're frustrated about...'",
+        "Don't assume you know how your partner feels. Don't dismiss differences with 'you shouldn't feel that way.'"
+      ));
+
+      // Emotional Reciprocity
+      const recipPct = Math.round((conv.emotional_reciprocity ?? 0) * 100);
+      const recipCls = recipPct >= 60 ? 'dyn-green' : recipPct >= 30 ? 'dyn-yellow' : 'dyn-red';
+      const recipStatus = recipPct >= 60 ? 'Strong emotional responsiveness' : recipPct >= 30 ? 'Room for more emotional connection' : 'Emotional disconnect — one partner may feel unheard';
+      dynCardAdv('Emotional Reciprocity', recipPct, recipCls, recipStatus, nlpAdvice(
+        "Reciprocity means responding to your partner's emotions with matching care. Sue Johnson's EFT research shows that feeling emotionally accessible, responsive, and engaged (A.R.E.) is the foundation of secure attachment. Note: reciprocity doesn't mean mirroring — meeting sadness with caring IS reciprocity.",
+        "When your partner shares something emotional, pause before responding. Acknowledge their feeling first: 'That sounds really hard.' Follow-up questions show you care.",
+        "Don't jump to problem-solving before acknowledging emotions. Don't change the subject when your partner is vulnerable."
+      ));
+
+      // We-Language
+      const wePct = Math.round((conv.we_language_ratio ?? 0) * 100);
+      const weCls = wePct >= 25 ? 'dyn-green' : wePct >= 10 ? 'dyn-yellow' : 'dyn-red';
+      const weStatus = wePct >= 25 ? 'Strong collaborative framing' : wePct >= 10 ? 'Moderate — could strengthen team identity' : 'Very individualistic — consider building "us" language';
+      dynCardAdv('We-Language', wePct, weCls, weStatus, nlpAdvice(
+        "Research by Robbins et al. (2018) across 30 studies found that 'we-talk' is one of the strongest linguistic predictors of relationship health. Seraj et al. (2021, PNAS) found that declining we-language can predict breakups 3 months before they happen.",
+        "Practice reframing: 'We need to figure this out' instead of 'You need to fix this.' Use 'our' and 'us' when discussing shared goals.",
+        "Don't use 'we' to avoid accountability ('we messed up' when you mean 'I messed up'). Authentic we-language comes from genuine partnership."
+      ));
+
+      // Toxicity Balance
+      const asym = conv.toxicity_asymmetry ?? 0;
+      const asymPct = Math.round((1 - asym) * 100);
+      const asymCls = asym < 0.1 ? 'dyn-green' : asym < 0.3 ? 'dyn-yellow' : 'dyn-red';
+      const asymStatus = asym < 0.1 ? 'Balanced — neither partner is significantly more hostile' : asym < 0.3 ? 'Some imbalance in hostility levels' : 'Significant imbalance — one partner may be walking on eggshells';
+      dynCardAdv('Toxicity Balance', asymPct, asymCls, asymStatus, nlpAdvice(
+        "When one partner is consistently more hostile, the other may start self-censoring to avoid conflict. This creates a demand-withdraw cycle where one person escalates while the other shuts down.",
+        "If you're the more intense communicator, practice pausing before sending heated messages. If you're the quieter one, practice expressing needs before resentment builds.",
+        "Don't use 'but you're worse' as a defense. Both partners are responsible for their own communication."
+      ));
+
+      dynSection.appendChild(dynGrid);
+      nlpCard.appendChild(dynSection);
+    }
+
+    // --- 5. Communication Themes ---
+    if (nlp.per_speaker) {
+      const empSection = el('div', { class: 'nlp-subsection' });
+      empSection.appendChild(el('div', { class: 'nlp-subsection-title', text: '🏷️ Communication Themes' }));
+      const empathColors = ['#4a6cf7', '#38a169', '#d69e2e', '#e53e3e', '#805ad5', '#dd6b20', '#319795', '#d53f8c'];
+      for (const name of speakers) {
+        const sp = nlp.per_speaker[name];
+        if (!sp?.top_empath?.length) continue;
+        empSection.appendChild(el('div', { class: 'speaker-label', text: name }));
+        const tagWrap = el('div', { style: { marginBottom: '.6rem' } });
+        sp.top_empath.forEach((t, i) => {
+          const bg = empathColors[i % empathColors.length];
+          tagWrap.appendChild(el('span', { class: 'tag-pill', style: { background: bg + '20', color: bg, border: `1px solid ${bg}40` }, text: `${t.category} (${(t.avg ?? t.score ?? 0).toFixed(2)})` }));
+        });
+        empSection.appendChild(tagWrap);
+      }
+      empSection.appendChild(nlpAdvice(
+        "These are the dominant psychological and social themes in your messages, detected across 200 categories. Differences between partners can reveal mismatches — for example, if one partner's themes are 'help' and 'optimism' while the other's are 'sadness' and 'pain', the helping partner may be trying to fix feelings instead of validating them.",
+        "Look for theme mismatches. If your themes are very different from your partner's, ask: 'Am I understanding what you actually need, or am I projecting what I think you need?'",
+        "Don't pathologize themes. Having 'sadness' as a theme doesn't mean something is wrong — it may mean someone is processing something important."
+      ));
+      nlpCard.appendChild(empSection);
+    }
+
+    // --- 6. Language Patterns ---
+    if (nlp.per_speaker) {
+      const lingSection = el('div', { class: 'nlp-subsection' });
+      lingSection.appendChild(el('div', { class: 'nlp-subsection-title', text: '📝 Language Patterns' }));
+      const lingGrid = el('div', { class: 'ling-grid' });
+      for (const name of speakers) {
+        const sp = nlp.per_speaker[name];
+        if (!sp) continue;
+        const card = el('div', { class: 'info-card', style: { padding: '.8rem' } });
+        card.appendChild(el('div', { class: 'speaker-label', text: name }));
+        // Sentence length with interpretation
+        const sl = sp.avg_sentence_length ?? 0;
+        const slColor = sl > 10 ? 'var(--green)' : sl > 5 ? 'var(--yellow)' : 'var(--red)';
+        const slLabel = sl > 10 ? 'Detailed & invested' : sl > 5 ? 'Moderate effort' : 'Brief — may signal disengagement or different style';
+        card.appendChild(el('div', { style: { fontSize: '.82rem', color: 'var(--muted)', marginBottom: '.3rem' } }, [
+          el('span', { text: 'Avg sentence length: ' }),
+          el('span', { style: { fontWeight: '600', color: 'var(--text)' }, text: `${sl.toFixed(1)} words` }),
+          el('span', { text: ` — ` }), healthDot(slColor), el('span', { text: slLabel })
+        ]));
+        // Question ratio with interpretation
+        const qr = sp.question_ratio ?? 0;
+        const qrPct = Math.round(qr * 100);
+        const qrColor = qr > 0.15 ? 'var(--green)' : qr > 0.05 ? 'var(--yellow)' : 'var(--red)';
+        const qrLabel = qr > 0.15 ? 'Curious & engaged' : qr > 0.05 ? 'Some curiosity' : 'Few questions — may feel one-sided';
+        card.appendChild(el('div', { style: { fontSize: '.82rem', color: 'var(--muted)', marginBottom: '.4rem' } }, [
+          el('span', { text: 'Question ratio: ' }),
+          el('span', { style: { fontWeight: '600', color: 'var(--text)' }, text: `${qrPct}%` }),
+          el('span', { text: ` — ` }), healthDot(qrColor), el('span', { text: qrLabel })
+        ]));
+        // Pronoun stacked bar
+        if (sp.pronoun_ratios) {
+          card.appendChild(el('div', { style: { fontSize: '.78rem', color: 'var(--muted)', marginBottom: '.2rem' }, text: 'Pronoun usage (I / you / we):' }));
+          const pr = sp.pronoun_ratios;
+          const iP = Math.round((pr.I ?? 0) * 100);
+          const yP = Math.round((pr.you ?? 0) * 100);
+          const wP = Math.max(0, 100 - iP - yP);
+          card.appendChild(el('div', { class: 'pronoun-bar-wrap' }, [
+            el('div', { style: { width: iP + '%', background: 'var(--accent)' }, text: iP > 10 ? 'I ' + iP + '%' : '' }),
+            el('div', { style: { width: yP + '%', background: '#a0aec0' }, text: yP > 10 ? 'you ' + yP + '%' : '' }),
+            el('div', { style: { width: wP + '%', background: 'var(--green)' }, text: wP > 10 ? 'we ' + wP + '%' : '' })
+          ]));
+        }
+        lingGrid.appendChild(card);
+      }
+      lingSection.appendChild(lingGrid);
+      lingSection.appendChild(nlpAdvice(
+        "Sentence length: Longer messages often indicate more emotional investment. Research from the University of Rochester found that detailed emotional expression leads to 23% higher relationship satisfaction.\n\nQuestions: Harvard research (Huang et al., 2017) found that follow-up questions are the most powerful type — they signal active listening. But watch for rhetorical questions which are criticism in disguise.\n\nPronouns: High 'you' in negative contexts = blame. High 'I' can be healthy (I-statements) or concerning (self-focus). High 'we' = collaborative framing.",
+        "Try the 'I feel [emotion] when [behavior] because [need]' formula from Nonviolent Communication. Ask genuine follow-up questions when your partner shares something.",
+        "Don't use questions as weapons ('Don't you think you're being unreasonable?'). Don't interpret short messages as lack of caring — some people express love through actions, not words."
+      ));
+      nlpCard.appendChild(lingSection);
+    }
+
+    wrap.appendChild(nlpCard);
+  } else if (data.computedMetrics) {
+    // NLP unavailable info card
+    wrap.appendChild(el('div', { class: 'info-card', style: { padding: '1rem', textAlign: 'center', marginBottom: '.8rem' } }, [
+      el('div', { style: { fontSize: '1.5rem', marginBottom: '.3rem' }, text: '🧠' }),
+      el('div', { style: { fontWeight: '600', marginBottom: '.3rem' }, text: 'NLP analysis unavailable' }),
+      el('div', { class: 'text-muted', style: { fontSize: '.85rem' }, text: 'Start the NLP service for deeper insights into sentiment, emotions, toxicity, linguistics, and themes.' })
+    ]));
+  }
+
+  // Raw Metrics (collapsed)
+  if (data.computedMetrics) {
+    const cm = data.computedMetrics;
+    const cmDetails = el('details', { class: 'card' });
+    cmDetails.appendChild(el('summary', { style: { cursor: 'pointer', fontWeight: '700', fontSize: '1rem', padding: '.2rem 0' }, text: '📏 Raw Metrics' }));
+    const cmInner = el('div', { style: { marginTop: '.8rem' } });
+    const grid = el('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '.6rem' } });
+    function metricBlock(label, obj) {
+      if (!obj || typeof obj !== 'object') return;
+      const block = el('div', { class: 'info-card', style: { padding: '.6rem .8rem' } });
+      block.appendChild(el('div', { style: { fontWeight: '600', fontSize: '.85rem', marginBottom: '.3rem' }, text: label }));
+      for (const [k, v] of Object.entries(obj)) {
+        const display = (v && typeof v === 'object') ? Object.entries(v).map(([pk,pv]) => `${pk}:${pv}`).join(' ') : String(v ?? 0);
+        block.appendChild(el('div', { style: { fontSize: '.82rem', color: 'var(--muted)', display: 'flex', justifyContent: 'space-between' } }, [
+          el('span', { text: k }), el('span', { style: { fontWeight: '600' }, text: display })
+        ]));
+      }
+      grid.appendChild(block);
+    }
+    metricBlock('Messages Sent', cm.messageCountPerSpeaker);
+    metricBlock('Avg Message Length', cm.avgMessageLengthPerSpeaker);
+    metricBlock('Questions Asked', cm.questionFrequencyPerSpeaker);
+    metricBlock('Pronoun Usage (we/I/you)', cm.pronounCounts);
+    metricBlock('Emoji Usage', cm.emojiCountPerSpeaker);
+    cmInner.appendChild(grid);
+    cmDetails.appendChild(cmInner);
+    if (!nlp) cmDetails.setAttribute('open', '');
+    wrap.appendChild(cmDetails);
+  }
+
+  // 18. Disclaimer
+  const disclaimer = data.disclaimer || 'This analysis is generated by AI and is not a substitute for professional relationship counseling.';
+  wrap.appendChild(el('div', { class: 'disclaimer', text: disclaimer }));
+  if (data.crisisResources) {
+    wrap.appendChild(el('div', { class: 'disclaimer', style: { marginTop: '.5rem', background: '#fff5f5', borderColor: '#feb2b2' }, text: data.crisisResources }));
+  }
+}
+
+// === DASHBOARD ===
+async function loadDashboard() {
+  const wrap = $('#view-dashboard');
+  wrap.innerHTML = '<div class="loading-wrap"><div class="spinner spinner-lg"></div><span>Loading dashboard…</span></div>';
+  try {
+    const [scores, patterns] = await Promise.all([api('/dashboard/scores'), api('/dashboard/patterns')]);
+    renderDashboard(scores, patterns);
+  } catch (err) {
+    wrap.innerHTML = `<div class="card error-msg">${err.message}</div>`;
+  }
+}
+
+function renderDashboard(scores, patData) {
+  const wrap = $('#view-dashboard');
+  wrap.innerHTML = '';
+  wrap.appendChild(el('h2', { text: 'Dashboard', style: { fontSize: '1.2rem', marginBottom: '1rem' } }));
+  if (scores.averageScore == null) {
+    wrap.appendChild(el('div', { class: 'empty-state' }, [
+      el('div', { class: 'empty-icon', text: '📊' }),
+      el('p', { text: 'No data yet' }),
+      el('p', { class: 'text-muted', text: 'Analyze some conversations to see your dashboard' })
+    ]));
+    return;
+  }
+  const color = scoreColor(scores.averageScore);
+  wrap.appendChild(el('div', { class: 'card text-center' }, [
+    el('div', { class: `score-circle score-${color}`, style: { margin: '0 auto' } }, [
+      el('span', { class: 'score-num', text: String(scores.averageScore) }),
+      el('span', { class: 'score-label', text: 'Average' })
+    ])
+  ]));
+  if (scores.trend?.length > 1) {
+    const chartCard = el('div', { class: 'card' });
+    chartCard.appendChild(el('div', { class: 'section-title', text: 'Score Trend' }));
+    const canvas = el('canvas', { id: 'trend-canvas', width: '700', height: '200' });
+    chartCard.appendChild(canvas);
+    wrap.appendChild(chartCard);
+    requestAnimationFrame(() => drawTrendChart(canvas, scores.trend));
+  }
+  if (scores.breakdown) {
+    const bCard = el('div', { class: 'card' });
+    bCard.appendChild(el('div', { class: 'section-title', text: 'Category Averages' }));
+    for (const [key, val] of Object.entries(scores.breakdown)) {
+      const c = scoreColor(val);
+      bCard.appendChild(el('div', { class: 'bar-row' }, [
+        el('span', { class: 'bar-label', text: capitalize(key) }),
+        el('div', { class: 'bar-track' }, [el('div', { class: 'bar-fill', style: { width: val + '%', background: `var(--${c})` } })]),
+        el('span', { class: 'bar-val', text: val + '%', style: { color: `var(--${c})` } })
+      ]));
+    }
+    wrap.appendChild(bCard);
+  }
+  if (patData.patterns?.length) {
+    const pCard = el('div', { class: 'card' });
+    pCard.appendChild(el('div', { class: 'section-title', text: 'Pattern History' }));
+    for (const p of patData.patterns) {
+      pCard.appendChild(el('div', { class: 'pattern-item' }, [
+        el('div', { class: 'flex-between' }, [
+          el('span', { style: { fontWeight: '600', fontSize: '.9rem' }, text: p.category }),
+          el('span', { class: 'conv-badge', text: `${p.occurrences}×` })
+        ]),
+        el('div', { class: 'text-muted', text: `Avg severity: ${p.averageSeverity} · Last seen: ${fmtDate(p.lastSeen)}` })
+      ]));
+    }
+    wrap.appendChild(pCard);
+  }
+}
+
+function drawSentimentArc(canvas, arc) {
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+  const w = rect.width, h = rect.height, pad = 20;
+  const zeroY = h / 2;
+  // Zero line
+  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad, zeroY); ctx.lineTo(w - pad, zeroY); ctx.stroke();
+  // Labels
+  ctx.fillStyle = '#a0aec0'; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+  ctx.fillText('+1', pad - 4, pad + 4);
+  ctx.fillText('0', pad - 4, zeroY + 3);
+  ctx.fillText('-1', pad - 4, h - pad + 4);
+  if (arc.length < 2) return;
+  const stepX = (w - 2 * pad) / (arc.length - 1);
+  // Gradient fill
+  for (let i = 0; i < arc.length - 1; i++) {
+    const x1 = pad + i * stepX, x2 = pad + (i + 1) * stepX;
+    const y1 = zeroY - arc[i] * (h / 2 - pad), y2 = zeroY - arc[i + 1] * (h / 2 - pad);
+    const avg = (arc[i] + arc[i + 1]) / 2;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x2, zeroY); ctx.lineTo(x1, zeroY); ctx.closePath();
+    ctx.fillStyle = avg >= 0 ? 'rgba(56,161,105,.12)' : 'rgba(229,62,62,.12)';
+    ctx.fill();
+  }
+  // Line
+  ctx.beginPath(); ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+  for (let i = 0; i < arc.length; i++) {
+    const x = pad + i * stepX, y = zeroY - arc[i] * (h / 2 - pad);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = '#4a6cf7'; ctx.stroke();
+  // Dots
+  for (let i = 0; i < arc.length; i++) {
+    const x = pad + i * stepX, y = zeroY - arc[i] * (h / 2 - pad);
+    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = arc[i] >= 0 ? 'var(--green)' : 'var(--red)';
+    ctx.fillStyle = arc[i] >= 0 ? '#38a169' : '#e53e3e';
+    ctx.fill();
+  }
+}
+
+function drawTrendChart(canvas, trend) {
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height;
+  const pad = { t: 20, r: 15, b: 30, l: 40 };
+  const data = [...trend].reverse();
+  const n = data.length;
+  if (n < 2) return;
+  const minS = Math.min(...data.map(d => d.score));
+  const maxS = Math.max(...data.map(d => d.score));
+  const range = maxS - minS || 1;
+  const xStep = (W - pad.l - pad.r) / (n - 1);
+  const yScale = (H - pad.t - pad.b) / range;
+  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (H - pad.t - pad.b) * i / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.fillStyle = '#718096'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(String(Math.round(maxS - range * i / 4)), pad.l - 6, y + 4);
+  }
+  ctx.beginPath(); ctx.strokeStyle = '#4a6cf7'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+  for (let i = 0; i < n; i++) {
+    const x = pad.l + i * xStep, y = pad.t + (maxS - data[i].score) * yScale;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  for (let i = 0; i < n; i++) {
+    const x = pad.l + i * xStep, y = pad.t + (maxS - data[i].score) * yScale;
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#4a6cf7'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  ctx.fillStyle = '#718096'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+  const labelStep = Math.max(1, Math.floor(n / 5));
+  for (let i = 0; i < n; i += labelStep) ctx.fillText(fmtDate(data[i].date), pad.l + i * xStep, H - 8);
+  if ((n - 1) % labelStep !== 0) ctx.fillText(fmtDate(data[n - 1].date), pad.l + (n - 1) * xStep, H - 8);
+}
+
+// === ACCOUNT ===
+function renderAccount() {
+  const wrap = $('#view-account');
+  wrap.innerHTML = '';
+  wrap.appendChild(el('h2', { text: 'Account', style: { fontSize: '1.2rem', marginBottom: '1rem' } }));
+  const emailCard = el('div', { class: 'card' });
+  emailCard.appendChild(el('div', { class: 'section-title', text: 'Update Email' }));
+  const emailForm = el('form', {}, [
+    el('div', { class: 'form-group' }, [
+      el('label', { for: 'acct-email', text: 'New Email' }),
+      el('input', { id: 'acct-email', type: 'email', required: 'true', placeholder: 'new@example.com' })
+    ]),
+    el('div', { class: 'error-msg', id: 'acct-email-error' }),
+    el('button', { type: 'submit', class: 'btn-primary btn-sm', id: 'acct-email-submit', text: 'Update Email' })
+  ]);
+  emailForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $('#acct-email').value.trim();
+    const errEl = $('#acct-email-error');
+    errEl.textContent = '';
+    if (!email) { errEl.textContent = 'Email is required'; return; }
+    const btn = $('#acct-email-submit');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+    try {
+      await api('/account/settings', { method: 'PUT', body: JSON.stringify({ email }) });
+      errEl.style.color = 'var(--green)'; errEl.textContent = 'Email updated successfully';
+      $('#acct-email').value = '';
+    } catch (err) { errEl.style.color = ''; errEl.textContent = err.message; }
+    finally { btn.disabled = false; btn.textContent = 'Update Email'; }
+  };
+  emailCard.appendChild(emailForm);
+  wrap.appendChild(emailCard);
+
+  wrap.appendChild(el('div', { class: 'card' }, [
+    el('div', { class: 'section-title', text: 'Danger Zone', style: { color: 'var(--red)' } }),
+    el('p', { class: 'text-muted mb-1', text: 'Permanently delete your account and all associated data. This action cannot be undone.' }),
+    el('button', { class: 'btn-danger btn-sm', text: 'Delete All My Data', on: {
+      click: async () => {
+        if (!await confirm('This will permanently delete your account and ALL data. Are you absolutely sure?')) return;
+        try { await api('/account/data', { method: 'DELETE' }); logout(); }
+        catch (err) { alert(err.message); }
+      }
+    }})
+  ]));
+}
+
+// === INIT ===
+showApp();
+</script>
+</body>
+</html>
